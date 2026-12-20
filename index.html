@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3a5f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AI 사무실">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css?v=1">
+<title>AI 사무실</title>
+</head>
+<body>
+<header>
+  <h1 id="title">사무실</h1>
+  <button id="btnRefresh" aria-label="새로고침">↻</button>
+  <button id="btnSettings" aria-label="설정">⚙</button>
+</header>
+
+<main>
+  <!-- 사무실 -->
+  <section id="tab-office" class="tab on">
+    <div class="cards">
+      <div class="stat"><b id="cntPending">-</b><span>결재 대기</span></div>
+      <div class="stat"><b id="cntDoing">-</b><span>진행 중 업무</span></div>
+      <div class="stat"><b id="cntToRun">-</b><span>승인·실행대기</span></div>
+    </div>
+    <h2>직원</h2>
+    <ul id="staffList" class="list"></ul>
+  </section>
+
+  <!-- 메신저 -->
+  <section id="tab-chat" class="tab"><p class="empty">다음 단계에서 붙일 기능이에요.</p></section>
+
+  <!-- 업무 -->
+  <section id="tab-work" class="tab">
+    <form id="taskForm" class="box">
+      <h2>업무 지시</h2>
+      <select name="담당직원" id="selStaff" required></select>
+      <input name="제목" placeholder="제목" required>
+      <textarea name="내용" rows="4" placeholder="내용 (완료 기준까지 적으면 좋아요)"></textarea>
+      <input name="기한" type="date">
+      <button type="submit" class="primary">지시하기</button>
+    </form>
+
+    <div class="box">
+      <h2>보고 붙여넣기</h2>
+      <p class="hint">AI 직원이 써준 [보고] ~ [/보고] 블록을 그대로 붙여넣으세요.</p>
+      <textarea id="reportPaste" rows="6" placeholder="[보고]&#10;업무ID: T-...&#10;..."></textarea>
+      <button id="btnPaste" class="primary">보고 등록</button>
+    </div>
+
+    <h2>업무 목록</h2>
+    <ul id="taskList" class="list"></ul>
+  </section>
+
+  <!-- 결재 -->
+  <section id="tab-approve" class="tab">
+    <h2>결재 대기</h2>
+    <ul id="pendingList" class="list"></ul>
+    <h2>승인됨 · 실행 대기</h2>
+    <ul id="approvedList" class="list"></ul>
+    <h2>지난 결재</h2>
+    <ul id="doneList" class="list"></ul>
+  </section>
+
+  <!-- 일정 -->
+  <section id="tab-cal" class="tab"><p class="empty">다음 단계에서 붙일 기능이에요.</p></section>
+</main>
+
+<nav>
+  <button data-tab="office" class="on">🏢<span>사무실</span></button>
+  <button data-tab="chat">💬<span>메신저</span></button>
+  <button data-tab="work">📋<span>업무</span></button>
+  <button data-tab="approve">✅<span>결재</span><i id="badge" hidden></i></button>
+  <button data-tab="cal">📅<span>일정</span></button>
+</nav>
+
+<dialog id="dlgSettings">
+  <form method="dialog">
+    <h2>설정</h2>
+    <p class="hint">이 정보는 이 폰에만 저장돼요.</p>
+    <label>서버 주소 (웹앱 URL)<input id="cfgUrl" placeholder="https://script.google.com/macros/s/.../exec"></label>
+    <label>접속키<input id="cfgKey" type="password" autocomplete="off"></label>
+    <menu><button value="cancel">닫기</button><button id="btnSave" value="ok" class="primary">저장</button></menu>
+  </form>
+</dialog>
+
+<dialog id="dlgDecide">
+  <form method="dialog">
+    <h2 id="decTitle">결재</h2>
+    <div id="decBody" class="pre"></div>
+    <textarea id="decNote" rows="3" placeholder="의견 (수정 요청·반려는 필수)"></textarea>
+    <menu class="three">
+      <button value="반려" class="danger">반려</button>
+      <button value="수정요청">수정 요청</button>
+      <button value="승인" class="primary">승인</button>
+    </menu>
+    <button value="cancel" class="link">닫기</button>
+  </form>
+</dialog>
+
+<div id="toast" hidden></div>
+<script src="app.js?v=1"></script>
+</body>
+</html>
