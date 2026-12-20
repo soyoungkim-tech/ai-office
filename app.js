@@ -1,0 +1,152 @@
+// AI 사무실 앱 — 접속 정보는 이 기기의 localStorage에만 저장 (저장소에 넣지 않음)
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cfg = { get url(){return localStorage.getItem('aio_url')||''}, get key(){return localStorage.getItem('aio_key')||''} };
+let DB = { tasks: [], reports: [], staff: [] };
+
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(t._h); t._h=setTimeout(()=>t.hidden=true,2400); }
+
+async function api(action, data){
+  if(!cfg.url || !cfg.key){ openSettings(); throw new Error('설정에서 서버 주소와 접속키를 넣어주세요'); }
+  const res = await fetch(cfg.url, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body: JSON.stringify({ key: cfg.key, action, data }) });
+  const j = await res.json();
+  if(!j.ok) throw new Error(j.error || '서버 오류');
+  return j.data;
+}
+async function run(fn){ try{ await fn(); }catch(e){ toast(e.message); } }
+
+/* ---------- 탭 ---------- */
+const TITLES = {office:'사무실',chat:'메신저',work:'업무',approve:'결재',cal:'일정'};
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.id==='tab-'+b.dataset.tab));
+  $('#title').textContent = TITLES[b.dataset.tab];
+});
+
+/* ---------- 데이터 ---------- */
+async function load(){
+  DB = await api('list');
+  render();
+}
+const byNew = (a,b) => String(b.ID).localeCompare(String(a.ID));
+const taskOf = id => DB.tasks.find(t=>t.ID===id) || {};
+
+function render(){
+  const pending = DB.reports.filter(r=>r.결재상태==='대기').sort(byNew);
+  const approved = DB.reports.filter(r=>r.결재상태==='승인').sort(byNew);
+  const past = DB.reports.filter(r=>!['대기','승인'].includes(r.결재상태)).sort(byNew).slice(0,30);
+
+  $('#cntPending').textContent = pending.length;
+  $('#cntDoing').textContent = DB.tasks.filter(t=>['지시됨','수정요청'].includes(t.상태)).length;
+  $('#cntToRun').textContent = approved.length;
+  $('#badge').hidden = !pending.length; $('#badge').textContent = pending.length;
+
+  $('#selStaff').innerHTML = DB.staff.map(s=>`<option>${esc(s.이름)}</option>`).join('');
+  $('#staffList').innerHTML = DB.staff.map(s=>{
+    const mine = DB.tasks.filter(t=>t.담당직원===s.이름 && t.상태!=='완료' && t.상태!=='반려').length;
+    return `<li><div class="top"><span class="t">${esc(s.이름)} · ${esc(s.역할)}</span><span class="tag">${mine}건</span></div>
+      <div class="m">${esc(s.담당업무)} · ${esc(s.앱)}</div></li>`;}).join('') || '<p class="empty">직원 탭이 비어 있어요</p>';
+
+  $('#taskList').innerHTML = [...DB.tasks].sort(byNew).slice(0,50).map(t=>`<li>
+    <div class="top"><span class="t">${esc(t.제목)}</span><span class="tag ${esc(t.상태)}">${esc(t.상태)}</span></div>
+    <div class="m">${esc(t.ID)} · ${esc(t.담당직원)}${t.기한?' · 기한 '+esc(t.기한):''}</div>
+    ${['지시됨','수정요청'].includes(t.상태)?`<div class="acts"><button class="sm" data-copy-task="${esc(t.ID)}">AI 직원에게 보낼 지시문 복사</button></div>`:''}
+  </li>`).join('') || '<p class="empty">아직 업무가 없어요</p>';
+
+  const li = (r, acts) => `<li>
+    <div class="top"><span class="t">${esc(r.제목)}</span><span class="tag ${esc(r.결재상태)}">${esc(r.결재상태)}</span></div>
+    <div class="m">${esc(r.작성직원)} · ${esc(taskOf(r.업무ID).제목||r.업무ID)} · ${esc(r.작성일시)}</div>
+    ${r.결재의견?`<div class="m">의견: ${esc(r.결재의견)}</div>`:''}
+    ${r.실행결과?`<div class="m">실행결과: ${esc(r.실행결과)}</div>`:''}
+    <div class="acts">${acts}</div></li>`;
+  $('#pendingList').innerHTML = pending.map(r=>li(r,`<button class="sm" data-open="${esc(r.ID)}">열어서 결재</button>`)).join('') || '<p class="empty">결재할 보고가 없어요</p>';
+  $('#approvedList').innerHTML = approved.map(r=>li(r,
+    `<button class="sm" data-copy-run="${esc(r.ID)}">실행 지시문 복사</button><button class="sm" data-done="${esc(r.ID)}">실행 완료 기록</button>`)).join('') || '<p class="empty">없음</p>';
+  $('#doneList').innerHTML = past.map(r=>li(r, r.결재상태==='수정요청'?`<button class="sm" data-copy-fix="${esc(r.ID)}">수정 요청문 복사</button>`:'')).join('') || '<p class="empty">없음</p>';
+}
+
+/* ---------- 업무 지시 ---------- */
+$('#taskForm').onsubmit = e => { e.preventDefault(); run(async()=>{
+  const d = Object.fromEntries(new FormData(e.target));
+  const r = await api('addTask', d);
+  e.target.reset(); toast('지시 완료 · ' + r.id);
+  await load();
+  copy(taskText(taskOf(r.id)), '지시문을 복사했어요. Claude 앱에 붙여넣으세요');
+});};
+
+function taskText(t){
+  return `[업무지시]\n업무ID: ${t.ID}\n담당: ${t.담당직원}\n제목: ${t.제목}\n내용: ${t.내용||'-'}\n기한: ${t.기한||'-'}\n\n업무 규칙에 따라 처리하고 [보고] 블록으로 보고해줘. 신청·발송·게시는 승인 전 금지.`;
+}
+async function copy(text, msg){
+  try{ await navigator.clipboard.writeText(text); toast(msg||'복사했어요'); }
+  catch{ prompt('아래 내용을 복사하세요', text); }
+}
+
+/* ---------- 보고 붙여넣기 ---------- */
+function parseReport(src){
+  const m = src.match(/\[보고\]([\s\S]*?)\[\/보고\]/);
+  if(!m) throw new Error('[보고] ~ [/보고] 블록을 찾지 못했어요');
+  const body = m[1], out = {};
+  const keys = ['업무ID','작성직원','제목','내용','실행계획'];
+  keys.forEach((k,i)=>{
+    const rest = keys.slice(i+1).map(x=>x+':').join('|');
+    const stop = rest ? `^(?:${rest})|$(?![\\s\\S])` : `$(?![\\s\\S])`;
+    const re = new RegExp(`^${k}:\\s*([\\s\\S]*?)(?=${stop})`, 'm');
+    const g = body.match(re); if(g) out[k] = g[1].trim();
+  });
+  return out;
+}
+$('#btnPaste').onclick = () => run(async()=>{
+  const d = parseReport($('#reportPaste').value);
+  const r = await api('addReport', d);
+  $('#reportPaste').value=''; toast('보고 등록 · 결재함으로 갔어요');
+  await load();
+});
+
+/* ---------- 결재 ---------- */
+let openId = null;
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  if(b.dataset.copyTask) copy(taskText(taskOf(b.dataset.copyTask)));
+  if(b.dataset.open){
+    const r = DB.reports.find(x=>x.ID===b.dataset.open); openId = r.ID;
+    $('#decTitle').textContent = r.제목;
+    $('#decBody').textContent = `작성: ${r.작성직원} · 업무: ${taskOf(r.업무ID).제목||r.업무ID}\n\n${r.내용}\n\n▶ 실행계획\n${r.실행계획||'(없음)'}`;
+    $('#decNote').value=''; $('#dlgDecide').showModal();
+  }
+  if(b.dataset.copyRun){
+    const r = DB.reports.find(x=>x.ID===b.dataset.copyRun);
+    copy(`[실행승인]\n보고ID: ${r.ID}\n업무ID: ${r.업무ID}\n승인된 실행계획:\n${r.실행계획||'-'}\n${r.결재의견?'의견: '+r.결재의견+'\n':''}\n승인된 범위 안에서만 실행하고 [실행결과] 블록으로 알려줘.`);
+  }
+  if(b.dataset.copyFix){
+    const r = DB.reports.find(x=>x.ID===b.dataset.copyFix);
+    copy(`[수정요청]\n업무ID: ${r.업무ID}\n이전 보고ID: ${r.ID}\n의견: ${r.결재의견}\n\n의견을 반영해서 [보고] 블록으로 다시 보고해줘.`);
+  }
+  if(b.dataset.done){
+    const res = prompt('실행 결과를 짧게 적어주세요 (AI 직원의 [실행결과] 붙여넣기 가능)');
+    if(res) run(async()=>{ await api('markDone',{보고ID:b.dataset.done, 실행결과:res}); toast('실행 완료로 기록했어요'); await load(); });
+  }
+});
+$('#dlgDecide').addEventListener('close', () => {
+  const v = $('#dlgDecide').returnValue;
+  if(!['승인','수정요청','반려'].includes(v) || !openId) return;
+  run(async()=>{
+    await api('decide',{보고ID:openId, 결정:v, 의견:$('#decNote').value.trim()});
+    toast(v+' 처리했어요'); await load();
+  });
+});
+
+/* ---------- 설정 ---------- */
+function openSettings(){ $('#cfgUrl').value=cfg.url; $('#cfgKey').value=cfg.key; $('#dlgSettings').showModal(); }
+$('#btnSettings').onclick = openSettings;
+$('#dlgSettings').addEventListener('close', () => {
+  if($('#dlgSettings').returnValue!=='ok') return;
+  localStorage.setItem('aio_url', $('#cfgUrl').value.trim());
+  localStorage.setItem('aio_key', $('#cfgKey').value.trim());
+  run(load);
+});
+$('#btnRefresh').onclick = () => run(async()=>{ await load(); toast('새로고침'); });
+
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if(cfg.url && cfg.key) run(load); else openSettings();
