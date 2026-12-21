@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <title>AI 사무실</title>
 </head>
 <body>
@@ -32,7 +32,18 @@
   </section>
 
   <!-- 메신저 -->
-  <section id="tab-chat" class="tab"><p class="empty">다음 단계에서 붙일 기능이에요.</p></section>
+  <section id="tab-chat" class="tab">
+    <div id="chatPeople" class="chips"></div>
+    <div id="chatLog" class="chat"></div>
+    <div class="box chatbox">
+      <textarea id="chatInput" rows="3" placeholder="메시지 입력"></textarea>
+      <div class="row">
+        <button id="btnSendMsg" class="primary">보내기 (복사됨)</button>
+        <button id="btnReplyMsg">직원 답장 등록</button>
+      </div>
+      <p class="hint">보내기: 저장 후 복사 → Claude 앱에 붙여넣기 · 답장 등록: 직원이 쓴 답을 붙여넣고 누르기</p>
+    </div>
+  </section>
 
   <!-- 업무 -->
   <section id="tab-work" class="tab">
@@ -90,7 +101,7 @@
 
 <nav>
   <button data-tab="office" class="on">🏢<span>사무실</span></button>
-  <button data-tab="chat">💬<span>메신저</span></button>
+  <button data-tab="chat">💬<span>메신저</span><i id="chatBadge" hidden></i></button>
   <button data-tab="work">📋<span>업무</span></button>
   <button data-tab="approve">✅<span>결재</span><i id="badge" hidden></i></button>
   <button data-tab="cal">📅<span>일정</span></button>
@@ -121,6 +132,6 @@
 </dialog>
 
 <div id="toast" hidden></div>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
