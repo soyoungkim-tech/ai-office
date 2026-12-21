@@ -57,3 +57,6 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--navy);font-size:14px;
 .msg small{display:block;font-size:10px;opacity:.7;margin-top:4px}
 .chatbox{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom))}
 .row{display:flex;gap:8px}.row button{flex:1}
+.day{font-size:13px;font-weight:700;color:var(--navy);margin:14px 0 6px}
+.day.today{color:var(--bad)}
+.tag.기한{background:#fff3d6;color:var(--warn)}
