@@ -2,7 +2,7 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cfg = { get url(){return localStorage.getItem('aio_url')||''}, get key(){return localStorage.getItem('aio_key')||''} };
-let DB = { tasks: [], reports: [], staff: [], routines: [], messages: [] };
+let DB = { tasks: [], reports: [], staff: [], routines: [], messages: [], events: [] };
 let chatWith = '';
 
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(t._h); t._h=setTimeout(()=>t.hidden=true,2400); }
@@ -45,6 +45,7 @@ function render(){
   $('#badge').hidden = !pending.length; $('#badge').textContent = pending.length;
 
   renderChat();
+  renderCal();
 
   $('#selStaff').innerHTML = $('#selRoutineStaff').innerHTML = DB.staff.map(s=>`<option>${esc(s.이름)}</option>`).join('');
   $('#routineList').innerHTML = (DB.routines||[]).map(r=>{ const on = String(r.사용).toUpperCase()==='Y'; return `<li>
@@ -135,6 +136,43 @@ $('#btnReplyMsg').onclick = () => run(async()=>{
   $('#chatInput').value=''; toast(`${chatWith} 답장을 등록했어요`); await load();
 });
 
+/* ---------- 일정 ---------- */
+const ymd = d => new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+const addDays = (s,n) => { const d = new Date(s+'T00:00'); d.setDate(d.getDate()+n); return ymd(d); };
+const WD = '일월화수목금토';
+const normDate = v => { const m = String(v||'').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/); return m ? `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}` : ''; };
+const dayLabel = s => { const d = new Date(s+'T00:00'); return `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`; };
+function calItems(){
+  const ev = (DB.events||[]).map(e=>({id:e.ID, date:normDate(e.날짜), time:e.시간, title:e.제목, who:e.담당, memo:e.메모, kind:'일정'}));
+  const due = DB.tasks.filter(t=>!String(t.ID).startsWith('P-') && normDate(t.기한) && !['완료','반려'].includes(t.상태))
+    .map(t=>({id:t.ID, date:normDate(t.기한), time:'', title:t.제목, who:t.담당직원, memo:t.상태, kind:'기한'}));
+  return [...ev, ...due].sort((a,b)=>(a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99')));
+}
+const evLi = x => `<li><div class="top"><span class="t">${x.time?esc(x.time)+' ':''}${esc(x.title)}</span><span class="tag ${x.kind==='기한'?'기한':''}">${x.kind==='기한'?'업무 기한':esc(x.who)}</span></div>
+  ${x.memo||x.kind==='기한'?`<div class="m">${x.kind==='기한'?esc(x.who)+' · ':''}${esc(x.memo)}</div>`:''}
+  ${x.kind==='일정'?`<div class="acts"><button class="sm danger" data-del-ev="${esc(x.id)}">삭제</button></div>`:''}</li>`;
+function grouped(items, today){
+  const days = [...new Set(items.map(x=>x.date))];
+  return days.map(d=>`<div class="day ${d===today?'today':''}">${dayLabel(d)}${d===today?' · 오늘':''}</div><ul class="list">${items.filter(x=>x.date===d).map(evLi).join('')}</ul>`).join('');
+}
+function renderCal(){
+  const today = ymd(new Date());
+  const all = calItems();
+  $('#selEventWho').innerHTML = ['팀장', ...DB.staff.map(s=>s.이름)].map(n=>`<option>${esc(n)}</option>`).join('');
+  const f = $('#eventForm'); if(!f.날짜.value) f.날짜.value = today;
+  const up = all.filter(x=>x.date>=today && x.date<=addDays(today,30));
+  $('#evList').innerHTML = grouped(up, today) || '<p class="empty">30일 안에 일정이 없어요</p>';
+  $('#evPast').innerHTML = grouped(all.filter(x=>x.date<today && x.date>=addDays(today,-7)).reverse(), today) || '<p class="empty">없음</p>';
+  const td = all.filter(x=>x.date===today);
+  $('#todayList').innerHTML = td.map(evLi).join('') || '<p class="empty" style="padding:12px 0">오늘 일정 없음</p>';
+}
+$('#eventForm').onsubmit = e => { e.preventDefault(); run(async()=>{
+  const d = Object.fromEntries(new FormData(e.target));
+  await api('addEvent', d);
+  e.target.제목.value=''; e.target.메모.value=''; e.target.시간.value='';
+  toast('일정을 저장했어요'); await load();
+});};
+
 /* ---------- 보고 붙여넣기 ---------- */
 function parseReport(src){
   const m = src.match(/\[보고\]([\s\S]*?)\[\/보고\]/);
@@ -161,6 +199,7 @@ let openId = null;
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;
   if(b.dataset.chat) run(()=>openChat(b.dataset.chat));
+  if(b.dataset.delEv && confirm('이 일정을 삭제할까요?')) run(async()=>{ await api('deleteEvent',{ID:b.dataset.delEv}); toast('삭제했어요'); await load(); });
   if(b.dataset.routine) run(async()=>{ await api('setRoutineUse',{ID:b.dataset.routine, 사용:b.dataset.use}); await load(); });
   if(b.dataset.copyTask) copy(taskText(taskOf(b.dataset.copyTask)));
   if(b.dataset.open){
