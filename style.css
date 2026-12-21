@@ -44,3 +44,5 @@ dialog label{display:block;font-size:13px;color:var(--sub)}
 menu{display:flex;gap:8px;padding:0;margin:8px 0 0}menu button{flex:1}
 menu.three button{width:auto}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222c;color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;z-index:20}
+details{margin-top:10px}summary{cursor:pointer;color:var(--navy);font-size:14px;padding:6px 0}
+.tag.off{background:#f1f1f1;color:#999}
