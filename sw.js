@@ -1,6 +1,6 @@
 // 코드 고칠 때마다 숫자 올리기 (index.html의 ?v= 도 같이)
-const CACHE = 'ai-office-v4';
-const FILES = ['./', 'index.html', 'style.css?v=4', 'app.js?v=4', 'manifest.json', 'icon.svg'];
+const CACHE = 'ai-office-v5';
+const FILES = ['./', 'index.html', 'style.css?v=5', 'app.js?v=5', 'manifest.json', 'icon.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
