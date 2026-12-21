@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <title>AI 사무실</title>
 </head>
 <body>
@@ -27,6 +27,8 @@
       <div class="stat"><b id="cntDoing">-</b><span>진행 중 업무</span></div>
       <div class="stat"><b id="cntToRun">-</b><span>승인·실행대기</span></div>
     </div>
+    <h2>오늘 일정</h2>
+    <ul id="todayList" class="list"></ul>
     <h2>직원</h2>
     <ul id="staffList" class="list"></ul>
   </section>
@@ -96,7 +98,21 @@
   </section>
 
   <!-- 일정 -->
-  <section id="tab-cal" class="tab"><p class="empty">다음 단계에서 붙일 기능이에요.</p></section>
+  <section id="tab-cal" class="tab">
+    <details class="box" id="evBox">
+      <summary>＋ 일정 추가</summary>
+      <form id="eventForm">
+        <div class="row"><input name="날짜" type="date" required><input name="시간" type="time"></div>
+        <input name="제목" placeholder="제목 (예: 대면 면접 1명)" required>
+        <select name="담당" id="selEventWho"></select>
+        <textarea name="메모" rows="2" placeholder="메모 (선택)"></textarea>
+        <button class="primary">저장</button>
+      </form>
+    </details>
+    <h2>다가오는 일정 <span class="hint">(업무 기한 포함)</span></h2>
+    <div id="evList"></div>
+    <details><summary>지난 7일</summary><div id="evPast"></div></details>
+  </section>
 </main>
 
 <nav>
@@ -132,6 +148,6 @@
 </dialog>
 
 <div id="toast" hidden></div>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
