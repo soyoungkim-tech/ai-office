@@ -2,7 +2,7 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cfg = { get url(){return localStorage.getItem('aio_url')||''}, get key(){return localStorage.getItem('aio_key')||''} };
-let DB = { tasks: [], reports: [], staff: [], routines: [], messages: [], events: [] };
+let DB = { tasks: [], reports: [], staff: [], routines: [], messages: [], events: [], sources: [], ai: false };
 let chatWith = '';
 
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(t._h); t._h=setTimeout(()=>t.hidden=true,2400); }
@@ -40,7 +40,7 @@ function render(){
   const past = DB.reports.filter(r=>!['대기','승인'].includes(r.결재상태)).sort(byNew).slice(0,30);
 
   $('#cntPending').textContent = pending.length;
-  $('#cntDoing').textContent = DB.tasks.filter(t=>['지시됨','수정요청'].includes(t.상태)).length;
+  $('#cntDoing').textContent = DB.tasks.filter(t=>['지시됨','수정요청','처리중','처리실패'].includes(t.상태)).length;
   $('#cntToRun').textContent = approved.length;
   $('#badge').hidden = !pending.length; $('#badge').textContent = pending.length;
 
@@ -48,6 +48,11 @@ function render(){
   renderCal();
 
   $('#selStaff').innerHTML = $('#selRoutineStaff').innerHTML = DB.staff.map(s=>`<option>${esc(s.이름)}</option>`).join('');
+  $('#selSourceStaff').innerHTML = ['전체', ...DB.staff.map(s=>s.이름)].map(n=>`<option>${esc(n)}</option>`).join('');
+  $('#sourceList').innerHTML = (DB.sources||[]).map(s=>{ const on = String(s.사용).toUpperCase()!=='N'; return `<li>
+    <div class="top"><span class="t">${esc(s.자료명)}</span><span class="tag ${on?'승인':'off'}">${on?'사용':'끔'}</span></div>
+    <div class="m">${esc(s.담당직원)}${s.탭?' · 탭 '+esc(s.탭):''}</div>
+    <div class="acts"><button class="sm" data-source="${esc(s.ID)}" data-use="${on?'N':'Y'}">${on?'끄기':'켜기'}</button></div></li>`;}).join('') || '<p class="empty" style="padding:12px 0">연결된 자료가 없어요</p>';
   $('#routineList').innerHTML = (DB.routines||[]).map(r=>{ const on = String(r.사용).toUpperCase()==='Y'; return `<li>
     <div class="top"><span class="t">${esc(r.업무명)}</span><span class="tag ${on?'승인':'off'}">${on?'켜짐':'꺼짐'}</span></div>
     <div class="m">${esc(r.주기)} ${esc(r.시간)} · ${esc(r.담당직원)}</div>
@@ -60,7 +65,7 @@ function render(){
   $('#taskList').innerHTML = [...DB.tasks].sort(byNew).slice(0,50).map(t=>`<li>
     <div class="top"><span class="t">${esc(t.제목)}</span><span class="tag ${esc(t.상태)}">${esc(t.상태)}</span></div>
     <div class="m">${esc(t.ID)} · ${esc(t.담당직원)}${t.기한?' · 기한 '+esc(t.기한):''}</div>
-    ${['지시됨','수정요청'].includes(t.상태)?`<div class="acts"><button class="sm" data-copy-task="${esc(t.ID)}">AI 직원에게 보낼 지시문 복사</button></div>`:''}
+    ${['지시됨','수정요청','처리실패'].includes(t.상태)?`<div class="acts">${DB.ai?`<button class="sm" data-ai="${esc(t.ID)}">AI 지금 처리</button>`:''}<button class="sm" data-copy-task="${esc(t.ID)}">지시문 복사</button></div>`:''}
   </li>`).join('') || '<p class="empty">아직 업무가 없어요</p>';
 
   const li = (r, acts) => `<li>
@@ -136,6 +141,12 @@ $('#btnReplyMsg').onclick = () => run(async()=>{
   $('#chatInput').value=''; toast(`${chatWith} 답장을 등록했어요`); await load();
 });
 
+/* ---------- 자료 연결 ---------- */
+$('#sourceForm').onsubmit = e => { e.preventDefault(); run(async()=>{
+  await api('addSource', Object.fromEntries(new FormData(e.target)));
+  e.target.reset(); toast('자료를 연결했어요'); await load();
+});};
+
 /* ---------- 일정 ---------- */
 const ymd = d => new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 const addDays = (s,n) => { const d = new Date(s+'T00:00'); d.setDate(d.getDate()+n); return ymd(d); };
@@ -200,6 +211,8 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;
   if(b.dataset.chat) run(()=>openChat(b.dataset.chat));
   if(b.dataset.delEv && confirm('이 일정을 삭제할까요?')) run(async()=>{ await api('deleteEvent',{ID:b.dataset.delEv}); toast('삭제했어요'); await load(); });
+  if(b.dataset.source) run(async()=>{ await api('setSourceUse',{ID:b.dataset.source, 사용:b.dataset.use}); await load(); });
+  if(b.dataset.ai) run(async()=>{ b.disabled=true; b.textContent='처리 중… (최대 1~2분)'; try{ await api('processTask',{ID:b.dataset.ai}); toast('보고가 결재함에 올라왔어요'); } finally { await load(); } });
   if(b.dataset.routine) run(async()=>{ await api('setRoutineUse',{ID:b.dataset.routine, 사용:b.dataset.use}); await load(); });
   if(b.dataset.copyTask) copy(taskText(taskOf(b.dataset.copyTask)));
   if(b.dataset.open){
