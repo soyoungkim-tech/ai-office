@@ -2,7 +2,8 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cfg = { get url(){return localStorage.getItem('aio_url')||''}, get key(){return localStorage.getItem('aio_key')||''} };
-let DB = { tasks: [], reports: [], staff: [], routines: [] };
+let DB = { tasks: [], reports: [], staff: [], routines: [], messages: [] };
+let chatWith = '';
 
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(t._h); t._h=setTimeout(()=>t.hidden=true,2400); }
 
@@ -22,6 +23,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.id==='tab-'+b.dataset.tab));
   $('#title').textContent = TITLES[b.dataset.tab];
+  if(b.dataset.tab==='chat' && chatWith) run(()=>openChat(chatWith));
 });
 
 /* ---------- 데이터 ---------- */
@@ -41,6 +43,8 @@ function render(){
   $('#cntDoing').textContent = DB.tasks.filter(t=>['지시됨','수정요청'].includes(t.상태)).length;
   $('#cntToRun').textContent = approved.length;
   $('#badge').hidden = !pending.length; $('#badge').textContent = pending.length;
+
+  renderChat();
 
   $('#selStaff').innerHTML = $('#selRoutineStaff').innerHTML = DB.staff.map(s=>`<option>${esc(s.이름)}</option>`).join('');
   $('#routineList').innerHTML = (DB.routines||[]).map(r=>{ const on = String(r.사용).toUpperCase()==='Y'; return `<li>
@@ -97,6 +101,40 @@ $('#btnRunRoutines').onclick = () => run(async()=>{
   toast(r.made.length ? `${r.made.length}건을 업무 목록에 올렸어요` : '새로 만들 정기업무가 없어요'); await load();
 });
 
+/* ---------- 메신저 ---------- */
+const unreadFrom = who => (DB.messages||[]).filter(m=>m.보낸사람===who && m.받는사람==='팀장' && m.읽음!=='Y').length;
+function renderChat(){
+  const people = [...DB.staff.map(s=>s.이름), '시스템'];
+  if(!chatWith) chatWith = people[0] || '';
+  const total = (DB.messages||[]).filter(m=>m.받는사람==='팀장' && m.읽음!=='Y').length;
+  $('#chatBadge').hidden = !total; $('#chatBadge').textContent = total;
+  $('#chatPeople').innerHTML = people.map(p=>{ const n=unreadFrom(p);
+    return `<button class="chip ${p===chatWith?'on':''}" data-chat="${esc(p)}">${esc(p)}${n?`<b>${n}</b>`:''}</button>`; }).join('');
+  const log = (DB.messages||[]).filter(m=>(m.보낸사람===chatWith && m.받는사람==='팀장') || (m.보낸사람==='팀장' && m.받는사람===chatWith));
+  $('#chatLog').innerHTML = log.map(m=>`<div class="msg ${m.보낸사람==='팀장'?'me':'them'}">${esc(m.내용)}<small>${esc(m.작성일시)}</small></div>`).join('')
+    || '<p class="empty">아직 대화가 없어요</p>';
+  const sys = chatWith==='시스템';
+  $('#btnSendMsg').disabled = $('#btnReplyMsg').disabled = sys;
+  $('#chatInput').placeholder = sys ? '시스템 알림은 읽기 전용이에요' : `${chatWith}에게 보낼 메시지`;
+}
+async function openChat(who){
+  chatWith = who; renderChat();
+  if(unreadFrom(who)){ await api('markRead',{상대:who}); await load(); }
+  window.scrollTo(0, document.body.scrollHeight);
+}
+$('#btnSendMsg').onclick = () => run(async()=>{
+  const text = $('#chatInput').value.trim(); if(!text) return;
+  await api('sendMessage',{받는사람:chatWith, 내용:text});
+  $('#chatInput').value='';
+  await load();
+  copy(`[메시지] 팀장 → ${chatWith}\n${text}\n\n(업무 지시가 아니면 짧게 답해줘. 신청·발송·게시는 승인 전 금지.)`, '저장하고 복사했어요. Claude 앱에 붙여넣으세요');
+});
+$('#btnReplyMsg').onclick = () => run(async()=>{
+  const text = $('#chatInput').value.trim(); if(!text) return;
+  await api('addReply',{보낸사람:chatWith, 내용:text});
+  $('#chatInput').value=''; toast(`${chatWith} 답장을 등록했어요`); await load();
+});
+
 /* ---------- 보고 붙여넣기 ---------- */
 function parseReport(src){
   const m = src.match(/\[보고\]([\s\S]*?)\[\/보고\]/);
@@ -122,6 +160,7 @@ $('#btnPaste').onclick = () => run(async()=>{
 let openId = null;
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;
+  if(b.dataset.chat) run(()=>openChat(b.dataset.chat));
   if(b.dataset.routine) run(async()=>{ await api('setRoutineUse',{ID:b.dataset.routine, 사용:b.dataset.use}); await load(); });
   if(b.dataset.copyTask) copy(taskText(taskOf(b.dataset.copyTask)));
   if(b.dataset.open){
