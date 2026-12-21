@@ -60,3 +60,6 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--navy);font-size:14px;
 .day{font-size:13px;font-weight:700;color:var(--navy);margin:14px 0 6px}
 .day.today{color:var(--bad)}
 .tag.기한{background:#fff3d6;color:var(--warn)}
+.tag.처리중{background:#e6f0ff;color:#2b5cb8}
+.tag.처리실패{background:#fbe5e5;color:var(--bad)}
+.tag.결재대기{background:#fff3d6;color:var(--warn)}
