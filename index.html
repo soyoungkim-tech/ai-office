@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 <title>AI 사무실</title>
 </head>
 <body>
@@ -50,6 +50,24 @@
       <p class="hint">AI 직원이 써준 [보고] ~ [/보고] 블록을 그대로 붙여넣으세요.</p>
       <textarea id="reportPaste" rows="6" placeholder="[보고]&#10;업무ID: T-...&#10;..."></textarea>
       <button id="btnPaste" class="primary">보고 등록</button>
+    </div>
+
+    <div class="box">
+      <h2>정기업무</h2>
+      <p class="hint">켜진 업무는 정해진 시간에 자동으로 업무 목록에 올라와요 (30분 간격 확인).</p>
+      <ul id="routineList" class="list"></ul>
+      <button id="btnRunRoutines" class="sm">오늘 정기업무 지금 만들기</button>
+      <details>
+        <summary>정기업무 추가</summary>
+        <form id="routineForm">
+          <input name="업무명" placeholder="업무명" required>
+          <select name="담당직원" id="selRoutineStaff" required></select>
+          <input name="주기" placeholder="주기: 매일 / 평일 / 매주 월,수 / 매월 1일" required>
+          <input name="시간" type="time">
+          <textarea name="내용" rows="3" placeholder="내용 (완료 기준)"></textarea>
+          <button type="submit" class="primary">추가</button>
+        </form>
+      </details>
     </div>
 
     <h2>업무 목록</h2>
@@ -103,6 +121,6 @@
 </dialog>
 
 <div id="toast" hidden></div>
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
