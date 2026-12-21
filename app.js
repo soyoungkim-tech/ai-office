@@ -2,7 +2,7 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cfg = { get url(){return localStorage.getItem('aio_url')||''}, get key(){return localStorage.getItem('aio_key')||''} };
-let DB = { tasks: [], reports: [], staff: [] };
+let DB = { tasks: [], reports: [], staff: [], routines: [] };
 
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(t._h); t._h=setTimeout(()=>t.hidden=true,2400); }
 
@@ -42,7 +42,11 @@ function render(){
   $('#cntToRun').textContent = approved.length;
   $('#badge').hidden = !pending.length; $('#badge').textContent = pending.length;
 
-  $('#selStaff').innerHTML = DB.staff.map(s=>`<option>${esc(s.이름)}</option>`).join('');
+  $('#selStaff').innerHTML = $('#selRoutineStaff').innerHTML = DB.staff.map(s=>`<option>${esc(s.이름)}</option>`).join('');
+  $('#routineList').innerHTML = (DB.routines||[]).map(r=>{ const on = String(r.사용).toUpperCase()==='Y'; return `<li>
+    <div class="top"><span class="t">${esc(r.업무명)}</span><span class="tag ${on?'승인':'off'}">${on?'켜짐':'꺼짐'}</span></div>
+    <div class="m">${esc(r.주기)} ${esc(r.시간)} · ${esc(r.담당직원)}</div>
+    <div class="acts"><button class="sm" data-routine="${esc(r.ID)}" data-use="${on?'N':'Y'}">${on?'끄기':'켜기'}</button></div></li>`;}).join('') || '<p class="empty">정기업무가 없어요</p>';
   $('#staffList').innerHTML = DB.staff.map(s=>{
     const mine = DB.tasks.filter(t=>t.담당직원===s.이름 && t.상태!=='완료' && t.상태!=='반려').length;
     return `<li><div class="top"><span class="t">${esc(s.이름)} · ${esc(s.역할)}</span><span class="tag">${mine}건</span></div>
@@ -83,6 +87,16 @@ async function copy(text, msg){
   catch{ prompt('아래 내용을 복사하세요', text); }
 }
 
+/* ---------- 정기업무 ---------- */
+$('#routineForm').onsubmit = e => { e.preventDefault(); run(async()=>{
+  await api('addRoutine', Object.fromEntries(new FormData(e.target)));
+  e.target.reset(); toast('정기업무를 추가했어요'); await load();
+});};
+$('#btnRunRoutines').onclick = () => run(async()=>{
+  const r = await api('runRoutinesNow');
+  toast(r.made.length ? `${r.made.length}건을 업무 목록에 올렸어요` : '새로 만들 정기업무가 없어요'); await load();
+});
+
 /* ---------- 보고 붙여넣기 ---------- */
 function parseReport(src){
   const m = src.match(/\[보고\]([\s\S]*?)\[\/보고\]/);
@@ -108,6 +122,7 @@ $('#btnPaste').onclick = () => run(async()=>{
 let openId = null;
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;
+  if(b.dataset.routine) run(async()=>{ await api('setRoutineUse',{ID:b.dataset.routine, 사용:b.dataset.use}); await load(); });
   if(b.dataset.copyTask) copy(taskText(taskOf(b.dataset.copyTask)));
   if(b.dataset.open){
     const r = DB.reports.find(x=>x.ID===b.dataset.open); openId = r.ID;
