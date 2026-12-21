@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <title>AI 사무실</title>
 </head>
 <body>
@@ -67,7 +67,7 @@
 
     <div class="box">
       <h2>정기업무</h2>
-      <p class="hint">켜진 업무는 정해진 시간에 자동으로 업무 목록에 올라와요 (30분 간격 확인).</p>
+      <p class="hint">켜진 업무는 정해진 시간에 자동으로 업무 목록에 올라와요 (10분 간격 확인 · API 키가 있으면 AI가 바로 처리해 결재함에 올려요).</p>
       <ul id="routineList" class="list"></ul>
       <button id="btnRunRoutines" class="sm">오늘 정기업무 지금 만들기</button>
       <details>
@@ -78,6 +78,22 @@
           <input name="주기" placeholder="주기: 매일 / 평일 / 매주 월,수 / 매월 1일" required>
           <input name="시간" type="time">
           <textarea name="내용" rows="3" placeholder="내용 (완료 기준)"></textarea>
+          <button type="submit" class="primary">추가</button>
+        </form>
+      </details>
+    </div>
+
+    <div class="box">
+      <h2>자료 연결</h2>
+      <p class="hint">AI 직원이 처리할 때 읽을 구글 시트·드라이브 엑셀 링크. 담당을 '전체'로 하면 모두가 읽어요.</p>
+      <ul id="sourceList" class="list"></ul>
+      <details>
+        <summary>자료 추가</summary>
+        <form id="sourceForm">
+          <select name="담당직원" id="selSourceStaff" required></select>
+          <input name="자료명" placeholder="자료명 (예: 반품관리 시트)" required>
+          <input name="링크" placeholder="구글 시트 또는 드라이브 엑셀 링크" required>
+          <input name="탭" placeholder="탭 이름 (비우면 첫 탭)">
           <button type="submit" class="primary">추가</button>
         </form>
       </details>
@@ -148,6 +164,6 @@
 </dialog>
 
 <div id="toast" hidden></div>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
